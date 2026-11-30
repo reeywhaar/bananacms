@@ -48,10 +48,11 @@ async function main() {
   // browser root component to (re-)render RSC payload as state
   function BrowserRoot() {
     const [payload, setPayload_] = React.useState(initialPayload)
-    // An error fetching the page, as when the network fails or the browser blocks
-    // the request, shows global-error.tsx as an error a page throws does. Thrown in
-    // the transition that fetched, it would reach the root, which leaves the
-    // document blank. The next page to arrive replaces it.
+    // An error reading the page fetched, like an answer that isn't one, shows
+    // global-error.tsx as an error a page throws does. Thrown in the transition that
+    // fetched, it would reach the root, which leaves the document blank. The next
+    // page to arrive replaces it. A request that gets no answer loads the page
+    // instead (fetchRscPayload).
     const [failure, setFailure] = React.useState<Error | null>(null)
     const [isPending, startTransition_] = React.useTransition()
     const shownPathname = React.useRef(payload.pathname)
@@ -117,9 +118,19 @@ async function main() {
   function fetchRscPayload() {
     const requestId = ++latestRequestId
     startTransition(async () => {
+      let response: Response
       try {
-        const renderRequest = createRscRenderRequest(window.location.href)
-        const payload = await createFromFetch<RscPayload>(fetch(renderRequest))
+        response = await fetch(createRscRenderRequest(window.location.href))
+      } catch {
+        // The request got no answer: the network failed, or the browser blocked it,
+        // as an ad blocker does one with a word like "advertising" in its URL. The
+        // URL, already in the address bar, loads as a page instead, which they let
+        // through.
+        if (requestId === latestRequestId) location.reload()
+        return
+      }
+      try {
+        const payload = await createFromFetch<RscPayload>(Promise.resolve(response))
         if (requestId !== latestRequestId) return
         // middleware redirected this navigation, so it goes on to the target instead
         if (payload.redirect) navigate(payload.redirect, 'replace')

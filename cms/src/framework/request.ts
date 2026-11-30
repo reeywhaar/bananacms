@@ -1,9 +1,16 @@
 // Framework conventions (arbitrary choices for this demo):
-// - Use `_.rsc` URL suffix to differentiate RSC requests from SSR requests
+// - Request RSC payloads from `/_rsc`, with the page's path and query in the
+//   `x-rsc-url` header. A URL with the page's path in it gets blocked when the path
+//   has a word an ad blocker looks for, like "advertising". Every page's payload
+//   has the one URL, so none is ever cached (entry.rsc.tsx). A `_.rsc` suffix on
+//   the page's URL, which `/_rsc` replaced, is still read, for a page whose scripts
+//   loaded before.
 // - Use `x-rsc-action` header to pass server action ID
 // - Use `?__nojs` to render for a browser with JavaScript off
 // - Serve the CMS admin under `/manage`, and uploaded files under `/d/`
-const URL_POSTFIX = '_.rsc'
+const RSC_PATH = '/_rsc'
+const HEADER_URL = 'x-rsc-url'
+const LEGACY_URL_POSTFIX = '_.rsc'
 const HEADER_ACTION_ID = 'x-rsc-action'
 const NOJS_PARAM = '__nojs'
 export const MANAGE_PATH = '/manage'
@@ -33,11 +40,11 @@ export function toNojsUrl(url: URL): string {
 // Parsed request information used to route between RSC/SSR rendering and action handling.
 // Created by parseRenderRequest() from incoming HTTP requests.
 export type RenderRequest = {
-  isRsc: boolean // true if request should return RSC payload (via _.rsc suffix)
+  isRsc: boolean // true if request should return RSC payload (from /_rsc)
   isAction: boolean // true if this is a server action call (POST request)
   actionId?: string // server action ID from x-rsc-action header
-  request: Request // normalized Request with _.rsc suffix removed from URL
-  url: URL // normalized URL with _.rsc suffix removed
+  request: Request // normalized Request, for the page's URL rather than /_rsc
+  url: URL // the page's URL, rather than /_rsc
 }
 
 export function createRscRenderRequest(
@@ -45,12 +52,12 @@ export function createRscRenderRequest(
   action?: { id: string; body: BodyInit },
 ): Request {
   const url = new URL(urlString)
-  url.pathname += URL_POSTFIX
-  const headers = new Headers()
+  // the URL parser has percent-encoded the path and query, as a header needs
+  const headers = new Headers({ [HEADER_URL]: url.pathname + url.search })
   if (action) {
     headers.set(HEADER_ACTION_ID, action.id)
   }
-  return new Request(url.toString(), {
+  return new Request(new URL(RSC_PATH, url), {
     method: action ? 'POST' : 'GET',
     headers,
     body: action?.body,
@@ -60,8 +67,8 @@ export function createRscRenderRequest(
 export function parseRenderRequest(request: Request): RenderRequest {
   const url = new URL(request.url)
   const isAction = request.method === 'POST'
-  if (url.pathname.endsWith(URL_POSTFIX)) {
-    url.pathname = url.pathname.slice(0, -URL_POSTFIX.length)
+  const pageUrl = rscPageUrl(request, url)
+  if (pageUrl) {
     const actionId = request.headers.get(HEADER_ACTION_ID) || undefined
     if (request.method === 'POST' && !actionId) {
       throw new Error('Missing action id header for RSC action request')
@@ -70,8 +77,8 @@ export function parseRenderRequest(request: Request): RenderRequest {
       isRsc: true,
       isAction,
       actionId,
-      request: new Request(url, request),
-      url,
+      request: new Request(pageUrl, request),
+      url: pageUrl,
     }
   } else {
     return {
@@ -81,4 +88,27 @@ export function parseRenderRequest(request: Request): RenderRequest {
       url,
     }
   }
+}
+
+// The page an RSC request is for: the path and query in the x-rsc-url header of a
+// request to /_rsc, or the URL of one with the old _.rsc suffix, without it.
+// Undefined for any other request.
+function rscPageUrl(request: Request, url: URL): URL | undefined {
+  if (url.pathname === RSC_PATH) {
+    const target = request.headers.get(HEADER_URL)
+    if (!target?.startsWith('/')) throw new Error(`Missing ${HEADER_URL} header for RSC request`)
+    // put on this URL rather than resolved against it, so a path like
+    // //example.org stays a path on this host
+    const pageUrl = new URL(url)
+    const query = target.indexOf('?')
+    pageUrl.pathname = query === -1 ? target : target.slice(0, query)
+    pageUrl.search = query === -1 ? '' : target.slice(query)
+    return pageUrl
+  }
+  if (url.pathname.endsWith(LEGACY_URL_POSTFIX)) {
+    const pageUrl = new URL(url)
+    pageUrl.pathname = url.pathname.slice(0, -LEGACY_URL_POSTFIX.length)
+    return pageUrl
+  }
+  return undefined
 }

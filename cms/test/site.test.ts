@@ -15,6 +15,10 @@ const dataPath = mkdtempSync(join(tmpdir(), 'bananacms-site-'))
 let server: Awaited<ReturnType<typeof startServer>>
 const request = (path: string, init: RequestInit = {}) =>
   fetch(server.url + path, { redirect: 'manual', ...init })
+// the RSC payload of the page at `path`, asked for as the browser does on
+// client-side navigation
+const rsc = (path: string, init: RequestInit & { headers?: Record<string, string> } = {}) =>
+  request('/_rsc', { ...init, headers: { 'x-rsc-url': path, ...init.headers } })
 
 beforeAll(async () => {
   server = await startServer('dev', dataPath, { ALLOWED_HOSTS: 'corben.local, .example.test' })
@@ -53,15 +57,16 @@ describe('metadata', () => {
       expect(html, path).not.toContain('Post ')
     }
     // metadata resolves before rendering, so client-side navigation gets the 404 too
-    expect((await request('/posts/missing_.rsc')).status).toBe(404)
+    expect((await rsc('/posts/missing')).status).toBe(404)
   })
 
   it('redirects for a redirect() from generateMetadata(), client-side navigation included', async () => {
     const response = await request('/posts/old')
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toBe('/posts/new')
-    const payload = await request('/posts/old_.rsc')
+    const payload = await rsc('/posts/old')
     expect(payload.headers.get('content-type')).toContain('text/x-component')
+    expect(payload.headers.get('cache-control')).toBe('no-store')
     expect(await payload.text()).toContain('/posts/new')
   })
 
@@ -70,6 +75,32 @@ describe('metadata', () => {
     const response = await submitForm(`${server.url}/posts/old`, html, 'Touch', {})
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe('/posts/new')
+  })
+})
+
+describe('client-side navigation', () => {
+  it("gets each page's payload from /_rsc, which no cache may keep", async () => {
+    const post = await rsc('/posts/1')
+    expect(post.status).toBe(200)
+    expect(post.headers.get('content-type')).toContain('text/x-component')
+    expect(post.headers.get('cache-control')).toBe('no-store')
+    expect(await post.text()).toContain('Post 1')
+    expect(await (await rsc('/blog/hello')).text()).toContain('Root and hello')
+  })
+
+  it('still answers the _.rsc suffix, for a page whose scripts loaded before /_rsc', async () => {
+    const legacy = await request('/posts/1_.rsc')
+    expect(legacy.headers.get('content-type')).toContain('text/x-component')
+    expect(legacy.headers.get('cache-control')).toBe('no-store')
+    expect(await legacy.text()).toContain('Post 1')
+  })
+
+  it('turns away a request to /_rsc that names no page', async () => {
+    expect((await request('/_rsc')).status).toBe(400)
+  })
+
+  it("leaves the pages' own responses to caches", async () => {
+    expect((await request('/posts/1')).headers.get('cache-control')).toBeNull()
   })
 })
 
@@ -101,7 +132,7 @@ describe('client components', () => {
     expect(html).toContain('Lazy clicks: 0')
     expect(html).toContain('<p>Imported for the page</p>')
     // the payload names the client component, for the browser to load
-    const payload = await (await request('/imports_.rsc')).text()
+    const payload = await (await rsc('/imports')).text()
     expect(payload).toContain('LazyCounter')
   })
 
@@ -135,7 +166,7 @@ describe('requests without a session', () => {
   it("are turned away from an action that isn't public when JavaScript calls it", async () => {
     const { actionId } = await formOf('Boom')
     expect(actionId).toBeDefined()
-    const call = await request('/posts/1_.rsc', {
+    const call = await rsc('/posts/1', {
       method: 'POST',
       headers: { 'x-rsc-action': actionId! },
       body: '[]',
@@ -190,7 +221,7 @@ describe('route handlers', () => {
   })
 
   it('has the browser load its URL as a document on client-side navigation', async () => {
-    const payload = await request('/api/hello_.rsc')
+    const payload = await rsc('/api/hello')
     expect(payload.headers.get('content-type')).toContain('text/x-component')
     expect(await payload.text()).toContain('"document":true')
   })

@@ -89,7 +89,7 @@ export function createRequestContext(
 
 export const getRequest = (ctx: Context): Request => required(ctx, REQUEST)
 
-// the page's URL, without the _.rsc suffix of client navigation requests
+// the page's URL: for a client navigation request, the page's rather than /_rsc
 export const getUrl = (ctx: Context): URL => required(ctx, REQUEST_URL)
 
 // The matched route's params. `P` names their shape, as PageProps<P> does:

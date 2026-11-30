@@ -243,7 +243,7 @@ A client-side navigation that ends in a redirect goes on to the target without a
 
 - `/manage` and everything below it belong to the CMS admin.
 - `/d/…` serves uploaded files and image variants.
-- A `_.rsc` suffix (`/posts_.rsc`) returns a page's RSC payload. The browser uses it for client-side navigation.
+- `/_rsc` returns a page's RSC payload, for the path and query in its `x-rsc-url` header. The browser uses it for client-side navigation. Its answers are never cached, as every page's comes from the one URL. A `_.rsc` suffix (`/posts_.rsc`), which it replaced, still works too, for a page whose scripts loaded before.
 - `?__nojs` renders a page complete, with no scripts.
 
 ## Migrating from Next.js

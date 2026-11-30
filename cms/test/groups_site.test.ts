@@ -13,6 +13,10 @@ const { startServer } = siteCli(fileURLToPath(new URL('groups_site', import.meta
 const dataPath = mkdtempSync(join(tmpdir(), 'bananacms-groups-'))
 let server: Awaited<ReturnType<typeof startServer>>
 const request = (path: string) => fetch(server.url + path, { redirect: 'manual' })
+// the RSC payload of the page at `path`, asked for as the browser does on
+// client-side navigation
+const rsc = (path: string) =>
+  fetch(server.url + '/_rsc', { redirect: 'manual', headers: { 'x-rsc-url': path } })
 const page = async (path: string) => {
   const response = await request(path)
   const html = await response.text()
@@ -42,10 +46,8 @@ describe('root layouts', () => {
   })
 
   it("names each page's root layout in its payload, for the browser to load another as a document", async () => {
-    expect(await (await request('/_.rsc')).text()).toContain(
-      '"rootLayout":"/src/app/(main)/layout.tsx"',
-    )
-    expect(await (await request('/showcase_.rsc')).text()).toContain(
+    expect(await (await rsc('/')).text()).toContain('"rootLayout":"/src/app/(main)/layout.tsx"')
+    expect(await (await rsc('/showcase')).text()).toContain(
       '"rootLayout":"/src/app/showcase/layout.tsx"',
     )
   })
@@ -90,7 +92,7 @@ describe('not found', () => {
     expect(notFound.html).toMatch(/^<!DOCTYPE html><html lang="en"><head><meta charSet="UTF-8"\/>/)
     // it gets the request's ctx
     expect(notFound.html).toContain('No page at <!-- -->/nope')
-    expect(await (await request('/nope_.rsc')).text()).toContain(
+    expect(await (await rsc('/nope')).text()).toContain(
       '"rootLayout":"/src/app/global-not-found.tsx"',
     )
   })

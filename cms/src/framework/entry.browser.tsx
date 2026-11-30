@@ -122,10 +122,9 @@ async function main() {
       try {
         response = await fetch(createRscRenderRequest(window.location.href))
       } catch {
-        // The request got no answer: the network failed, or the browser blocked it,
-        // as an ad blocker does one with a word like "advertising" in its URL. The
-        // URL, already in the address bar, loads as a page instead, which they let
-        // through.
+        // The request got no answer: the network failed, or something in the browser
+        // blocked it. The URL, already in the address bar, loads as a page instead,
+        // which a blocker lets through.
         if (requestId === latestRequestId) location.reload()
         return
       }

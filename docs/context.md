@@ -21,7 +21,7 @@ The CMS's values come through functions, one per value:
 | Function                          |                                                                                                     |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `getRequest(ctx)`                 | the `Request`                                                                                       |
-| `getUrl(ctx)`                     | the page's URL; for a client-side navigation request, without its `_.rsc` suffix                    |
+| `getUrl(ctx)`                     | the page's URL; for a client-side navigation request, the page's rather than `/_rsc`                |
 | `getParams(ctx)`                  | the matched route's params, as a plain object; `getParams<{ id: string }>(ctx)` names their shape   |
 | `getCookies(ctx)`                 | `get(name)`, `set(name, value, { maxAge })` and `delete(name)`                                      |
 | `getLogger(ctx)`                  | the scope's logger: `[Request]` for a request (see [Logging](#logging))                             |

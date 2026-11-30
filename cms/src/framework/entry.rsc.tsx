@@ -132,7 +132,10 @@ async function handleRequest(request: Request): Promise<Response> {
       throw error
     }
   })
-  return withCookies(response, getCookies(ctx).setCookieHeaders)
+  return withCookies(
+    renderRequest.isRsc ? uncached(response) : response,
+    getCookies(ctx).setCookieHeaders,
+  )
 }
 
 async function handler(
@@ -376,6 +379,15 @@ function withCookies(response: Response, setCookieHeaders: readonly string[]): R
   const withHeaders = new Response(response.body, response)
   for (const header of setCookieHeaders) withHeaders.headers.append('set-cookie', header)
   return withHeaders
+}
+
+// The response to an RSC request, which no cache keeps: every page's payload comes
+// from the one /_rsc URL, so a payload kept for one would answer for another
+// (request.ts). A new Response, as withCookies' is.
+function uncached(response: Response): Response {
+  const uncached = new Response(response.body, response)
+  uncached.headers.set('cache-control', 'no-store')
+  return uncached
 }
 
 if (import.meta.hot) {

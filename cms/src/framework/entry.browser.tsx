@@ -23,6 +23,8 @@ async function main() {
   // from outside of `BrowserRoot` component (e.g. server function call, navigation, hmr)
   let setPayload: (v: RscPayload) => void
   let startTransition: React.TransitionStartFunction
+  // shows an error fetching a page in place of the page (BrowserRoot)
+  let showError: (error: unknown) => void
 
   // deserialize RSC stream back to React VDOM for CSR
   const initialPayload = await createFromReadableStream<RscPayload>(
@@ -46,6 +48,11 @@ async function main() {
   // browser root component to (re-)render RSC payload as state
   function BrowserRoot() {
     const [payload, setPayload_] = React.useState(initialPayload)
+    // An error fetching the page, as when the network fails or the browser blocks
+    // the request, shows global-error.tsx as an error a page throws does. Thrown in
+    // the transition that fetched, it would reach the root, which leaves the
+    // document blank. The next page to arrive replaces it.
+    const [failure, setFailure] = React.useState<Error | null>(null)
     const [isPending, startTransition_] = React.useTransition()
     const shownPathname = React.useRef(payload.pathname)
 
@@ -62,7 +69,12 @@ async function main() {
     }, [payload])
 
     React.useEffect(() => {
-      setPayload = (v) => startTransition_(() => setPayload_(v))
+      setPayload = (v) =>
+        startTransition_(() => {
+          setFailure(null)
+          setPayload_(v)
+        })
+      showError = (error) => setFailure(error instanceof Error ? error : new Error(String(error)))
       startTransition = startTransition_
     }, [setPayload_, startTransition_])
 
@@ -80,7 +92,15 @@ async function main() {
         <NavigationContext
           value={{ isPending, pathname: payload.pathname, search: payload.search }}
         >
-          <ErrorBoundary errorComponent={GlobalError}>{payload.root}</ErrorBoundary>
+          {failure ? (
+            <GlobalError
+              error={failure}
+              reset={() => setFailure(null)}
+              unstable_retry={() => router.refresh()}
+            />
+          ) : (
+            <ErrorBoundary errorComponent={GlobalError}>{payload.root}</ErrorBoundary>
+          )}
         </NavigationContext>
       </RouterContext>
     )
@@ -97,15 +117,19 @@ async function main() {
   function fetchRscPayload() {
     const requestId = ++latestRequestId
     startTransition(async () => {
-      const renderRequest = createRscRenderRequest(window.location.href)
-      const payload = await createFromFetch<RscPayload>(fetch(renderRequest))
-      if (requestId !== latestRequestId) return
-      // middleware redirected this navigation, so it goes on to the target instead
-      if (payload.redirect) navigate(payload.redirect, 'replace')
-      // the URL, already in the address bar, isn't a page, or its page has another
-      // root layout
-      else if (payload.document || payload.rootLayout !== rootLayout) location.reload()
-      else setPayload(payload)
+      try {
+        const renderRequest = createRscRenderRequest(window.location.href)
+        const payload = await createFromFetch<RscPayload>(fetch(renderRequest))
+        if (requestId !== latestRequestId) return
+        // middleware redirected this navigation, so it goes on to the target instead
+        if (payload.redirect) navigate(payload.redirect, 'replace')
+        // the URL, already in the address bar, isn't a page, or its page has another
+        // root layout
+        else if (payload.document || payload.rootLayout !== rootLayout) location.reload()
+        else setPayload(payload)
+      } catch (error) {
+        if (requestId === latestRequestId) showError(error)
+      }
     })
   }
 

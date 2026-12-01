@@ -1,6 +1,6 @@
-import sharp from 'sharp'
 import type { AssetOutputFormat, AssetResolution } from '../services/AssetStore.ts'
 import { imageEncodeSemaphore } from '../utils/semaphore.ts'
+import { loadSharp } from './sharp.ts'
 
 const resFactor: Record<AssetResolution, number> = { '@1x': 1, '@2x': 2, '@3x': 3 }
 
@@ -21,6 +21,7 @@ const encode = async (
   source: Buffer,
   opts: OptimizeImageOptions,
 ): Promise<{ data: Buffer; mime: string }> => {
+  const sharp = await loadSharp()
   let pipeline = sharp(source).autoOrient()
 
   const ratio = resFactor[opts.targetRes] / resFactor[opts.sourceRes]

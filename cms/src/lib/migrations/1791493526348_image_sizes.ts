@@ -1,4 +1,4 @@
-import sharp from 'sharp'
+import { loadSharp } from '../sharp.ts'
 import { createMigration } from './migration.ts'
 
 // Stores the size of each image uploaded before an upload stored it, as read
@@ -34,6 +34,7 @@ SELECT id, content FROM asset
 // an image's size as it shows, turned as its EXIF says, as an upload measures it
 async function measure(data: unknown): Promise<{ width: number; height: number } | null> {
   if (!(data instanceof ArrayBuffer || data instanceof Uint8Array)) return null
+  const sharp = await loadSharp()
   try {
     const meta = await sharp(data).metadata()
     const width = meta.autoOrient?.width ?? meta.width

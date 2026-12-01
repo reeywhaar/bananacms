@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { access, mkdir, writeFile } from 'node:fs/promises'
-import sharp from 'sharp'
 import type { Context } from '../framework/context.ts'
 import { AssetStore, type AssetResolution, type AssetImageContent } from '../services/AssetStore.ts'
 import { getDb } from '../framework/context.ts'
+import { loadSharp } from './sharp.ts'
 
 const resFactor: Record<AssetResolution, number> = { '@1x': 1, '@2x': 2, '@3x': 3 }
 
@@ -100,6 +100,7 @@ const probeDimensions = async (
     if (!data) return null
     await writeFile(path, data)
   }
+  const sharp = await loadSharp()
   const meta = await sharp(path).metadata()
   const w = meta.autoOrient?.width ?? meta.width
   const h = meta.autoOrient?.height ?? meta.height

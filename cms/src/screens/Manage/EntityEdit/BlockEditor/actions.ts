@@ -2,7 +2,6 @@
 
 import { mkdir, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
-import sharp from 'sharp'
 import { assetVariantFilenames } from '#cms/lib/assetHash.ts'
 import { type AudioTagEdits, readAudioMeta, yearError } from '#cms/lib/audioMeta.ts'
 import { writeAudioTags } from '#cms/lib/audioTags.ts'
@@ -20,6 +19,7 @@ import { adminAction } from '#cms/lib/adminAction.ts'
 import { getDb } from '#cms/framework/context.ts'
 import { ApiError } from '#cms/lib/api/error.ts'
 import { filenameError } from '#cms/lib/filename.ts'
+import { loadSharp } from '#cms/lib/sharp.ts'
 
 export const uploadAsset = adminAction(async (ctx, formData: FormData): Promise<{ id: string }> => {
   const file = formData.get('file')
@@ -56,6 +56,7 @@ export const uploadAsset = adminAction(async (ctx, formData: FormData): Promise<
     const rawMaxSize = formData.get('maxSize')
     const maxSize: unknown =
       typeof rawMaxSize === 'string' && rawMaxSize ? JSON.parse(rawMaxSize) : undefined
+    const sharp = await loadSharp()
     const meta = await sharp(data)
       .metadata()
       .catch(() => null)

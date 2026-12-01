@@ -10,9 +10,14 @@ import { createContext, use, useMemo } from 'react'
 // action, HMR) is in flight.
 export const NavigationContext = createContext({ isPending: false, pathname: '/', search: '' })
 
+// A navigation's options. A shallow one changes the URL to another of the page on
+// screen, like a section's of a long page: the URL and usePathname() change, and
+// the page stays as it is, with no fetch and no scroll.
+export type NavigateOptions = { shallow?: boolean }
+
 export type Router = {
-  push(href: string): void
-  replace(href: string): void
+  push(href: string, options?: NavigateOptions): void
+  replace(href: string, options?: NavigateOptions): void
   // renders the current URL again, with fresh data from the server
   refresh(): void
   back(): void

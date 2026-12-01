@@ -223,7 +223,7 @@ An entry has a `url`, and can have `lastModified`, `changeFrequency`, `priority`
 - Links between the site and `/manage` do a full page load, because they're separate apps with separate styles. So do links to uploaded files, under `/d/`, which aren't pages.
 - A page with a new path starts at its top, or at the element its URL's hash names, and back and forward bring a page back scrolled as it was left. A refresh, or a server action's re-render, leaves the scroll as it is.
 - `<Link href>` from `@reeywhaar/bananacms/client` is such a link, and works in server components too.
-- In client components, `useRouter()` from `@reeywhaar/bananacms/client` navigates: `push(href)`, `replace(href)`, `refresh()`, which renders the current URL again with fresh data, and `back()`. `usePathname()` and `useSearchParams()` return the current URL's parts, and `useNavigationPending()` is true while a navigation or a server action's re-render is in flight.
+- In client components, `useRouter()` from `@reeywhaar/bananacms/client` navigates: `push(href)`, `replace(href)`, `refresh()`, which renders the current URL again with fresh data, and `back()`. `push(href, { shallow: true })` and `replace(href, { shallow: true })` change the URL to another of the page on screen, like a section's of a long page, without fetching it or scrolling: `usePathname()` and `useSearchParams()` follow, and a later refresh renders the new URL where the page is scrolled. `usePathname()` and `useSearchParams()` return the current URL's parts, and `useNavigationPending()` is true while a navigation or a server action's re-render is in flight.
 - With JavaScript off, site pages redirect to `?__nojs`, which sends each page complete in one response.
 
 ## Redirects

@@ -8,5 +8,6 @@ export {
   usePathname,
   useRouter,
   useSearchParams,
+  type NavigateOptions,
   type Router,
 } from './framework/navigation.ts'

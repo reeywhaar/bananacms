@@ -25,6 +25,8 @@ async function main() {
   let startTransition: React.TransitionStartFunction
   // shows an error fetching a page in place of the page (BrowserRoot)
   let showError: (error: unknown) => void
+  // gives the page on screen a shallow navigation's URL (BrowserRoot)
+  let showUrl: (url: URL) => void
 
   // deserialize RSC stream back to React VDOM for CSR
   const initialPayload = await createFromReadableStream<RscPayload>(
@@ -36,11 +38,13 @@ async function main() {
   // entry, for BrowserRoot to return to once it's on screen; on a reload, the
   // page's own
   let restoreScroll: Scroll | undefined = history.state?.scroll
+  // set by a shallow navigation, for BrowserRoot to leave the page as it's scrolled
+  let keepScroll = false
 
   // what useRouter() returns
   const router: Router = {
-    push: (href) => navigate(href, 'push'),
-    replace: (href) => navigate(href, 'replace'),
+    push: (href, options) => navigate(href, 'push', options?.shallow ? showUrl : undefined),
+    replace: (href, options) => navigate(href, 'replace', options?.shallow ? showUrl : undefined),
     refresh: () => fetchRscPayload(),
     back: () => history.back(),
   }
@@ -60,12 +64,14 @@ async function main() {
     // A page with a new path starts at its top, or at the element its URL's hash
     // names, and one that back or forward brings back where it was left. The
     // same page, refreshed or rendered again by an action, stays as it's
-    // scrolled.
+    // scrolled, and so does one a shallow navigation gives another URL.
     React.useLayoutEffect(() => {
       const restore = restoreScroll
       restoreScroll = undefined
+      const keep = keepScroll
+      keepScroll = false
       if (restore) window.scrollTo(restore.x, restore.y)
-      else if (payload.pathname !== shownPathname.current) scrollToHashOrTop()
+      else if (!keep && payload.pathname !== shownPathname.current) scrollToHashOrTop()
       shownPathname.current = payload.pathname
     }, [payload])
 
@@ -76,6 +82,12 @@ async function main() {
           setPayload_(v)
         })
       showError = (error) => setFailure(error instanceof Error ? error : new Error(String(error)))
+      showUrl = (url) => {
+        keepScroll = true
+        startTransition_(() =>
+          setPayload_((payload) => ({ ...payload, pathname: url.pathname, search: url.search })),
+        )
+      }
       startTransition = startTransition_
     }, [setPayload_, startTransition_])
 
@@ -210,11 +222,17 @@ function GlobalError(props: ErrorPageProps) {
   )
 }
 
+// set while a shallow navigation changes the URL, for the history methods
+// listenNavigation patches not to fetch its page
+let shallowNavigation = false
+
 // Navigates within the app the page is in (the site, or /manage) through the
 // history methods listenNavigation patches, and to anywhere else with a full page
 // load, since the apps have their own layouts and styles; to an uploaded file too,
-// which isn't a page.
-function navigate(href: string, mode: 'push' | 'replace') {
+// which isn't a page. A shallow navigation within the app only changes the URL,
+// keeping a replaced entry's saved scroll, and gives it to the page on screen
+// (`showUrl`).
+function navigate(href: string, mode: 'push' | 'replace', showUrl?: (url: URL) => void) {
   const url = new URL(href, location.href)
   if (
     url.origin !== location.origin ||
@@ -223,6 +241,15 @@ function navigate(href: string, mode: 'push' | 'replace') {
   ) {
     if (mode === 'push') location.assign(url)
     else location.replace(url)
+  } else if (showUrl) {
+    shallowNavigation = true
+    try {
+      if (mode === 'push') history.pushState(null, '', url)
+      else history.replaceState(history.state, '', url)
+    } finally {
+      shallowNavigation = false
+    }
+    showUrl(url)
   } else if (mode === 'push') {
     history.pushState(null, '', url)
   } else {
@@ -259,13 +286,13 @@ function listenNavigation(onNavigation: (scroll?: Scroll) => void) {
   window.history.pushState = function (...args) {
     saveScroll()
     const res = oldPushState.apply(this, args)
-    onNavigation()
+    if (!shallowNavigation) onNavigation()
     return res
   }
 
   window.history.replaceState = function (...args) {
     const res = oldReplaceState.apply(this, args)
-    onNavigation()
+    if (!shallowNavigation) onNavigation()
     return res
   }
 

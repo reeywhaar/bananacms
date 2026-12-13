@@ -89,9 +89,11 @@ async function setup(mode: BackupMode = 'relaxed') {
 
 const entriesOf = (dir: string, upload: Upload): string[] => {
   // Pull the tarball out of the multipart body: it starts after the blank line
-  // that ends the part headers and ends before the closing boundary.
-  const start = upload.body.indexOf(Buffer.from('\r\n\r\n')) + 4
-  const end = upload.body.lastIndexOf(Buffer.from('\r\n------'))
+  // that ends its part's headers, and ends before the next delimiter, the line
+  // the body starts with.
+  const delimiter = upload.body.subarray(0, upload.body.indexOf('\r\n'))
+  const start = upload.body.indexOf('\r\n\r\n') + 4
+  const end = upload.body.indexOf(Buffer.concat([Buffer.from('\r\n'), delimiter]), start)
   const path = join(dir, 'received.tgz')
   writeFileSync(path, upload.body.subarray(start, end))
   return execFileSync('tar', ['-tzf', path]).toString().trim().split('\n')

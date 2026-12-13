@@ -9,8 +9,13 @@ cd "$(dirname "$0")/.."
 mkdir -p private
 rm -f private/bananacms.tgz
 
+# npm 11 answers with an array of the packages it packed, and npm 12 with an
+# object of them by name
 filename=$(npm pack --workspace cms --pack-destination private --json \
-  | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8'))[0].filename)")
+  | node -e "
+    const packed = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+    process.stdout.write((Array.isArray(packed) ? packed[0] : Object.values(packed)[0]).filename)
+  ")
 
 mv "private/$filename" private/bananacms.tgz
 echo "Packed: private/bananacms.tgz"

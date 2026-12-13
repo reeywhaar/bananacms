@@ -13,6 +13,7 @@ import {
 import type { Middleware } from '../framework/middleware.ts'
 import { redirect } from '../framework/redirect.ts'
 import { MANAGE_PATH, isManagePath } from '../framework/request.ts'
+import { AgentTokenStore } from '../services/AgentTokenStore.ts'
 import { AuthTokenStore, COOKIE_MAX_AGE_SECONDS } from '../services/AuthTokenStore.ts'
 import { hashUserPassword, sha256hex, verifyPassword } from '../services/password.ts'
 import {
@@ -116,7 +117,8 @@ export async function passwordTokenUserName(
 
 // Sets `password` for the user of an invitation or a recovery link, which then
 // works no more, and signs in as them, in place of the browser's session. An
-// invitation creates its user, and a recovery link ends its user's sessions.
+// invitation creates its user, and a recovery link ends its user's sessions and
+// revokes their agents' tokens.
 // Returns what went wrong, if something did.
 export async function setPasswordWithToken(
   ctx: Context,
@@ -145,6 +147,7 @@ export async function setPasswordWithToken(
     if (user) {
       await users.updatePasswordHash(user.id, passwordHash)
       await sessions.revokeAllForUser(user.id)
+      await new AgentTokenStore(getDerivedDb(ctx)).revokeAllForUser(user.id)
       log.info('recover.success', { userId: user.id, username: user.name })
     }
   }

@@ -1,25 +1,23 @@
 'use server'
 
-import { mkdir, unlink, writeFile } from 'fs/promises'
+import { unlink } from 'fs/promises'
 import { join } from 'path'
 import { assetVariantFilenames } from '#cms/lib/assetHash.ts'
-import { type AudioTagEdits, readAudioMeta, yearError } from '#cms/lib/audioMeta.ts'
+import { type AudioTagEdits, yearError } from '#cms/lib/audioMeta.ts'
 import { writeAudioTags } from '#cms/lib/audioTags.ts'
 import { valita } from '#cms/utils/valita.ts'
 import {
   AssetStore,
   type AssetContent,
   type AssetContentUpdate,
-  type AssetOutputFormat,
   assetContentSchema,
   assetOutputFormatSchema,
 } from '#cms/services/AssetStore.ts'
-import { v7 } from 'uuid'
 import { adminAction } from '#cms/lib/adminAction.ts'
 import { getDb } from '#cms/framework/context.ts'
 import { ApiError } from '#cms/lib/api/error.ts'
 import { filenameError } from '#cms/lib/filename.ts'
-import { loadSharp } from '#cms/lib/sharp.ts'
+import { saveAsset } from '#cms/lib/saveAsset.ts'
 
 export const uploadAsset = adminAction(async (ctx, formData: FormData): Promise<{ id: string }> => {
   const file = formData.get('file')
@@ -28,7 +26,6 @@ export const uploadAsset = adminAction(async (ctx, formData: FormData): Promise<
   const given = formData.get('filename')
   const filename = typeof given === 'string' ? checkedFilename(given) : file.name
 
-  const id = v7()
   const arrayBuffer = await file.arrayBuffer()
   // an audio file with the tags the dialog gave it written in
   const tags = formData.get('tags')
@@ -37,45 +34,21 @@ export const uploadAsset = adminAction(async (ctx, formData: FormData): Promise<
       ? Buffer.from(await writeAudioTags(new Uint8Array(arrayBuffer), checkedTags(tags)))
       : Buffer.from(arrayBuffer)
 
-  const content: AssetContent = await (async () => {
-    if (file.type.startsWith('audio/')) {
-      // Missing metadata is not a failed upload: an unreadable or truncated
-      // file is still an asset worth keeping, and `db backfill audio-meta`
-      // can fill it in later.
-      const meta = await readAudioMeta(data, file.type)
-      return assetContentSchema.parse({ type: 'audio', ...(meta ?? {}) })
-    }
-    if (!file.type.startsWith('image/')) return { type: 'file' as const }
-    const rawRes = formData.get('resolution')
-    const resolution = typeof rawRes === 'string' && rawRes ? rawRes : '@1x'
-    const rawOutputAs = formData.get('output_as')
-    const output_as: AssetOutputFormat = (() => {
-      if (typeof rawOutputAs !== 'string' || !rawOutputAs) return { type: 'original' }
-      return assetOutputFormatSchema.parse(JSON.parse(rawOutputAs))
-    })()
-    const rawMaxSize = formData.get('maxSize')
-    const maxSize: unknown =
-      typeof rawMaxSize === 'string' && rawMaxSize ? JSON.parse(rawMaxSize) : undefined
-    const sharp = await loadSharp()
-    const meta = await sharp(data)
-      .metadata()
-      .catch(() => null)
-    const width = meta?.autoOrient?.width ?? meta?.width
-    const height = meta?.autoOrient?.height ?? meta?.height
-    return assetContentSchema.parse({
-      type: 'image',
-      resolution,
-      output_as,
-      width,
-      height,
-      maxSize,
-    })
-  })()
-
-  const db = getDb(ctx)
-  await new AssetStore(db).add(id, { filename, mime: file.type, data, content })
-  await cacheFile(id, data)
-
+  const rawRes = formData.get('resolution')
+  const rawOutputAs = formData.get('output_as')
+  const rawMaxSize = formData.get('maxSize')
+  const id = await saveAsset(
+    getDb(ctx),
+    { filename, mime: file.type, data },
+    {
+      resolution: typeof rawRes === 'string' ? rawRes : undefined,
+      output_as:
+        typeof rawOutputAs === 'string' && rawOutputAs
+          ? assetOutputFormatSchema.parse(JSON.parse(rawOutputAs))
+          : undefined,
+      maxSize: typeof rawMaxSize === 'string' && rawMaxSize ? JSON.parse(rawMaxSize) : undefined,
+    },
+  )
   return { id }
 })
 
@@ -88,26 +61,14 @@ export const retagAudio = adminAction(
     const [meta, data] = await Promise.all([store.getMeta(id), store.getData(id)])
     if (!meta || !data) throw new ApiError('There is no such file').expose().withStatus(404)
     const tagged = Buffer.from(await writeAudioTags(new Uint8Array(data), checkedTags(edits)))
-    const audio = await readAudioMeta(tagged, meta.mime)
-    const newId = v7()
-    await store.add(newId, {
+    const newId = await saveAsset(getDb(ctx), {
       filename: filename === undefined ? meta.filename : checkedFilename(filename),
       mime: meta.mime,
       data: tagged,
-      content: assetContentSchema.parse({ type: 'audio', ...(audio ?? {}) }),
     })
-    await cacheFile(newId, tagged)
     return { id: newId }
   },
 )
-
-// a copy of an asset's file in ASSETS_DIRECTORY, which the site serves from
-const cacheFile = async (id: string, data: Buffer): Promise<void> => {
-  const assetsDir = process.env.ASSETS_DIRECTORY
-  if (!assetsDir) return
-  await mkdir(assetsDir, { recursive: true })
-  await writeFile(join(assetsDir, id), data)
-}
 
 const audioTagEditsSchema = valita.object({
   title: valita.string().optional(),

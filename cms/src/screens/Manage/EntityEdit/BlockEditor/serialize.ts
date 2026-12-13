@@ -93,7 +93,9 @@ function collectAttributeIds(blocks: BlockData[], into = new Set<string>()): Set
   return into
 }
 
-function deserializeAttributes(
+// Attributes from blocks-JSON form, under ids of their own, their translations put
+// into `translations`
+export function deserializeAttributes(
   serialized: SerializedAttribute[] | undefined,
   translations: Translations,
   defaultLocale: string,

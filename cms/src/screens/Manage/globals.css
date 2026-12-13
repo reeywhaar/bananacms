@@ -101,6 +101,12 @@ body {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+
+  /* a button's arrow, which one disabled while it does what it was pressed for
+     keeps too, where the browser's own would show the text's caret over its label */
+  button {
+    cursor: default;
+  }
 }
 
 @layer utilities {

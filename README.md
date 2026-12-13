@@ -29,10 +29,11 @@ A CMS and a React Server Components framework on Vite 8, in one package, `@reeyw
 ## What's in the box
 
 - **The admin** at `/manage`: posts, categories, tags and pages, each with blocks: text (plain, markdown or HTML), images, files, meta values and groups of blocks. Each has attributes, and a translation into each of the site's languages, and posts can be drafts. Its users are invited from the CLI.
+- **Agent access:** a link to paste into an AI agent, made in the admin's bar, which opens a brief with a token that reads, or reads and writes, as the user who made it, for 30 minutes and as much longer as they give it. The agent works on the content through an MCP server at `/manage/mcp`, and uploads files to `/manage/upload` ([docs/agent-access.md](docs/agent-access.md)).
 - **The stores** in `@reeywhaar/bananacms/stores`: `PostStore`, `CategoryStore`, `TagStore`, `PageStore`, `BlockStore`, `AttributeStore`, `AssetStore`, `LocalizationStore`, `PostSearchStore`, `UserStore` and `AuthTokenStore`, with a query builder for posts, categories, tags and pages.
 - **Files and images** at `/d/…`: a file as it was uploaded, with range requests, and an image in variants for screens of 1, 2 and 3 pixels per point, in the original's format or as JPEG, WebP, GIF or PNG. A variant is encoded on its first request and kept in `ASSETS_DIRECTORY`.
 - **The framework:** file routes in `src/app/`, with layouts, not-found and error pages, metadata, route handlers and sitemaps. The request's context, `ctx`, reaches pages, layouts, server actions and middleware. Client-side navigation goes through `<Link>`, content streams in through Suspense, and a no-JS mode sends each page whole.
-- **The data:** SQLite, in `database.db` for the content and users, and `derived.db` for sessions, password links and backup state, through `@libsql/client` and drizzle. The CMS and the site each have migrations. Snapshots are kept beside the data, and backups go to an agent.
+- **The data:** SQLite, in `database.db` for the content and users, and `derived.db` for sessions, password links, agents' tokens and backup state, through `@libsql/client` and drizzle. The CMS and the site each have migrations. Snapshots are kept beside the data, and backups go to an agent.
 - **The CLI:** `bananacms dev`, `build` and `start`, and commands for migrations, users, cleanups, backfills, snapshots and backups.
 - **Safe defaults:** `/manage` is for signed-in users only, and a visitor without a session runs only public server actions. A request's body takes up to 100 MB with a session and 1 MB without. Sessions are kept as their tokens' SHA-256, and the login makes a username wait after 5 wrong passwords in 15 minutes.
 
@@ -444,6 +445,7 @@ Inside `cms/src`, a file can import another by its path from `src/`, extension i
 - [docs/context.md](docs/context.md): the request's `ctx`, middleware, server actions and logging.
 - [docs/migrations.md](docs/migrations.md): database migrations, and the timestamp ids they need.
 - [docs/snapshots-and-backups.md](docs/snapshots-and-backups.md): copies of the site's data, kept beside it and sent away.
+- [docs/agent-access.md](docs/agent-access.md): letting an AI agent in with a link, and the MCP server it works through.
 - [docs/conventions.md](docs/conventions.md): commits, comments, code style and file names.
 - [demo/seed/README.md](demo/seed/README.md): the demo's content, and how to add to it.
 

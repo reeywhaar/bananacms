@@ -143,7 +143,16 @@ export function serializeAttributes(
   defaultLocale: string,
 ): SerializedAttribute[] | undefined {
   if (block.attributes.length === 0) return undefined
-  return block.attributes.map((attr) => {
+  return serializeAttributeList(block.attributes, translations, defaultLocale)
+}
+
+// attributes in blocks-JSON form, a block's or an entity's own
+export function serializeAttributeList(
+  attributes: AttributeData[],
+  translations: Translations,
+  defaultLocale: string,
+): SerializedAttribute[] {
+  return attributes.map((attr) => {
     if (!attr.translatable) return { key: attr.key, text: attr.text }
 
     const attrTranslations: Record<string, string> = {}
@@ -294,7 +303,7 @@ export const matchers: Matcher[] = [
 
 // ─── Serialization schema ─────────────────────────────────────────────────────
 
-const serializedAttributeSchema: valita.Type<SerializedAttribute> = valita.object({
+export const serializedAttributeSchema: valita.Type<SerializedAttribute> = valita.object({
   key: valita.string(),
   translatable: valita.boolean().optional(),
   text: valita.string().optional(),

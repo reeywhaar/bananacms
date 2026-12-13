@@ -23,6 +23,7 @@ import { cmsMiddleware, since } from './cms_middleware.ts'
 import {
   Context,
   createRequestContext,
+  getAgent,
   getAuth,
   getCookies,
   getLogger,
@@ -100,10 +101,11 @@ async function handleRequest(request: Request): Promise<Response> {
     return new Response('Bad Request', { status: 400 })
   }
 
-  // the body's limit depends on the session, which the middleware looks up before
-  // anything reads the body
+  // the body's limit depends on the session, or an agent's token, which the
+  // middleware looks up before anything reads the body
   const limit: BodyLimit = {
-    maxBytes: () => (getAuth(ctx) ? MAX_BODY_BYTES.signedIn : MAX_BODY_BYTES.signedOut),
+    maxBytes: () =>
+      getAuth(ctx) || getAgent(ctx) ? MAX_BODY_BYTES.signedIn : MAX_BODY_BYTES.signedOut,
     exceeded: false,
   }
   renderRequest = { ...renderRequest, request: limitBody(renderRequest.request, limit) }

@@ -44,6 +44,29 @@ export const passwordToken = sqliteTable(
   ],
 )
 
-export const derivedSchema = { authtoken, backupState, passwordToken }
+// The tokens of agent access links, each acting as the user who made it, reading
+// or writing, until it expires, and the link that shows it, for a while
+// (AgentTokenStore). A row keeps the token's and the link's SHA-256. linkKey, with
+// the link's code, which only the link holds, makes the token, and goes once the
+// link has stopped showing it.
+export const agentToken = sqliteTable(
+  'agent_token',
+  {
+    id: text('id').primaryKey(),
+    tokenHash: text('tokenHash').notNull().unique(),
+    userId: text('userId').notNull(),
+    scope: text('scope', { enum: ['read', 'write'] }).notNull(),
+    // what the log calls the agent
+    name: text('name').notNull(),
+    createdAt: text('createdAt').notNull(),
+    expiresAt: text('expiresAt').notNull(),
+    linkHash: text('linkHash').notNull().unique(),
+    linkKey: text('linkKey'),
+    linkExpiresAt: text('linkExpiresAt').notNull(),
+  },
+  (t) => [index('agent_token_ix_userId').on(t.userId)],
+)
+
+export const derivedSchema = { authtoken, backupState, passwordToken, agentToken }
 
 export type DerivedSchema = typeof derivedSchema

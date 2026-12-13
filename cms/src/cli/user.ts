@@ -5,6 +5,7 @@ import {
   type PasswordTokenKind,
 } from '../services/PasswordTokenStore.ts'
 import { UserStore } from '../services/UserStore.ts'
+import { serverUrl } from '../lib/serverUrl.ts'
 import { openSiteDatabases } from './site_databases.ts'
 
 // `user create <name>`: prints an invitation, a link where the user sets the
@@ -12,7 +13,7 @@ import { openSiteDatabases } from './site_databases.ts'
 // created and migrated first, so this works on a fresh site.
 export async function createUser(root: string, name: string): Promise<void> {
   const userName = trimmedName(name)
-  const origin = siteOrigin()
+  const origin = serverUrl()
   using databases = await openSiteDatabases(root, { migrate: true })
   if (await new UserStore(databases.main.db).findByName(userName)) {
     throw new Error(
@@ -30,7 +31,7 @@ export async function createUser(root: string, name: string): Promise<void> {
 // Their password works as before until then.
 export async function resetUser(root: string, name: string): Promise<void> {
   const userName = trimmedName(name)
-  const origin = siteOrigin()
+  const origin = serverUrl()
   using databases = await openSiteDatabases(root, { migrate: true })
   const user = await new UserStore(databases.main.db).findByName(userName)
   if (!user) {
@@ -68,17 +69,6 @@ function printLink(
     console.info(
       "It's a path on the site: with SERVER_URL set, like https://example.com, it's a link.",
     )
-  }
-}
-
-// SERVER_URL, the site's address, which the links go on when it's set
-function siteOrigin(): URL | undefined {
-  const url = process.env.SERVER_URL
-  if (!url) return undefined
-  try {
-    return new URL(url)
-  } catch {
-    throw new Error(`SERVER_URL is not a URL: ${url}`)
   }
 }
 

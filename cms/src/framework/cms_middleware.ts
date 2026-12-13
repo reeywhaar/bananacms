@@ -1,3 +1,4 @@
+import { agentEndpoints } from '../lib/agent/endpoints.ts'
 import { assetDelivery } from '../lib/assetDelivery.ts'
 import { assetFastPath } from '../lib/assetFastPath.ts'
 import { authenticate, manageGate } from '../lib/auth.ts'
@@ -48,9 +49,10 @@ const databases: Middleware = async (ctx, next) => {
 }
 
 // The CMS's middleware, in order. Asset requests are answered before the session
-// is looked up, and encoded image variants before the databases too. The site's
-// middleware runs after it all, so the databases and the session are in ctx by
-// then (getDb(), getAuth()).
+// is looked up, and encoded image variants before the databases too. The agents'
+// endpoints, which take a token rather than a session, are answered before the
+// admin's gate. The site's middleware runs after it all, so the databases and the
+// session are in ctx by then (getDb(), getAuth()).
 export const cmsMiddleware: readonly Middleware[] = [
   requestLog,
   assetFastPath,
@@ -58,6 +60,7 @@ export const cmsMiddleware: readonly Middleware[] = [
   databases,
   assetDelivery,
   authenticate,
+  agentEndpoints,
   manageGate,
 ]
 

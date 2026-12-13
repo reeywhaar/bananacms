@@ -29,6 +29,7 @@ import m1790392565582 from './1790392565582_derived_password_token.ts'
 import m1790450351289 from './1790450351289_derived_authtoken_hash.ts'
 import m1791493526348 from './1791493526348_image_sizes.ts'
 import m1793322530438 from './1793322530438_drop_block_name.ts'
+import m1797140023589 from './1797140023589_derived_agent_token.ts'
 
 // The CMS's migrations, listed statically so they're part of the production
 // bundle. A new migration goes in a new <Date.now()>_<name>.ts file and a line
@@ -64,4 +65,5 @@ export const cmsMigrations: MigrationEntry[] = [
   { id: 1790450351289, name: 'derived_authtoken_hash', migration: m1790450351289 },
   { id: 1791493526348, name: 'image_sizes', migration: m1791493526348 },
   { id: 1793322530438, name: 'drop_block_name', migration: m1793322530438 },
+  { id: 1797140023589, name: 'derived_agent_token', migration: m1797140023589 },
 ]

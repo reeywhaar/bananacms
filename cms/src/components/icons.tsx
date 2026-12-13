@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from 'react'
 
-// The Feather icons (MIT) the admin uses, and Lucide's (ISC) Languages, with the
-// same props and defaults as @deemlol/next-icons.
+// The Feather icons (MIT) the admin uses, Lucide's (ISC) Languages, and its own
+// Sparkles, with the same props and defaults as @deemlol/next-icons.
 type IconProps = SVGProps<SVGSVGElement> & { size?: number | string; color?: string }
 
 function icon(name: string, children: ReactNode) {
@@ -83,6 +83,16 @@ export const MoreHorizontal = icon(
     <circle cx="12" cy="12" r="1" />
     <circle cx="19" cy="12" r="1" />
     <circle cx="5" cy="12" r="1" />
+  </>,
+)
+
+// two four-pointed stars, a large one and a small one, which say AI; drawn to be
+// filled, with fill="currentColor"
+export const Sparkles = icon(
+  'Sparkles',
+  <>
+    <path d="M10 5 Q11 13 19 14 Q11 15 10 23 Q9 15 1 14 Q9 13 10 5 Z" />
+    <path d="M18.5 1.5 Q19 5 22.5 5.5 Q19 6 18.5 9.5 Q18 6 14.5 5.5 Q18 5 18.5 1.5 Z" />
   </>,
 )
 

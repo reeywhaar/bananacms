@@ -56,6 +56,7 @@ const LOGGER = Symbol('Logger')
 const DB = Symbol('Db')
 const DERIVED_DB = Symbol('DerivedDb')
 const AUTH = Symbol('Auth')
+const AGENT = Symbol('Agent')
 const RESPONSE = Symbol('Response')
 
 // the signed-in CMS user, from the session cookie
@@ -63,6 +64,17 @@ export type Auth = {
   user: { id: string; name: string }
   token: string
   tokenExpiresAt: string
+}
+
+// An agent let in with an agent access link's token, acting as the user who made
+// the link, for the agent's own endpoints only: it isn't a session, so the admin's
+// pages and server actions don't take it
+export type Agent = {
+  tokenId: string
+  // what the log calls it
+  name: string
+  userId: string
+  scope: 'read' | 'write'
 }
 
 // What rendering decides about the response: whether the browser asked for an RSC
@@ -119,6 +131,11 @@ export const setDatabases = (ctx: Context, databases: { db: Db; derivedDb: Deriv
 export const getAuth = (ctx: Context): Auth | undefined => ctx.get(AUTH) as Auth | undefined
 
 export const setAuth = (ctx: Context, auth: Auth | undefined): Context => ctx.set(AUTH, auth)
+
+// the agent a request to the agent endpoints came from, by its token
+export const getAgent = (ctx: Context): Agent | undefined => ctx.get(AGENT) as Agent | undefined
+
+export const setAgent = (ctx: Context, agent: Agent | undefined): Context => ctx.set(AGENT, agent)
 
 // The response state, for the framework's own use.
 

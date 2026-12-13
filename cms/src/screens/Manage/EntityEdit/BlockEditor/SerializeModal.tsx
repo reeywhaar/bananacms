@@ -63,7 +63,7 @@ export const SerializeModal: FC<SerializeModalProps> = ({
       }
     >
       <textarea
-        className="w-full rounded border border-gray-300 p-2 text-xs font-mono resize-y"
+        className="w-full rounded border border-gray-300 p-2 text-base/5 font-mono resize-y"
         rows={20}
         value={value}
         onChange={(e) => setValue(e.target.value)}

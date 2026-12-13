@@ -84,7 +84,7 @@ export const TagInput: FC<TagInputProps> = ({ tags, value, onChange }) => {
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 150)}
               placeholder={selected.length ? '' : 'Add tag…'}
-              className="w-full text-sm outline-none"
+              className="w-full text-base/5 outline-none"
             />
             {focused && suggestions.length > 0 && (
               <ul className="absolute left-0 right-0 top-full mt-1 z-10 bg-white border border-gray-300 rounded shadow-sm max-h-48 overflow-auto">

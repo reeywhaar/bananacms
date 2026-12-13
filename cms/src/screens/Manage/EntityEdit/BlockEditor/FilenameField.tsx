@@ -20,7 +20,7 @@ export const FilenameField: FC<{
         aria-label="Filename"
         value={pending ?? name}
         onChange={(e) => onChange(e.target.value === name ? undefined : e.target.value)}
-        className="input-sm font-mono"
+        className="input font-mono"
       />
     </Field>
   </div>

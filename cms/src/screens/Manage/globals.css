@@ -136,12 +136,11 @@ body {
     @apply w-full;
   }
 
+  /* A field's text is never under 16px: Safari on an iPhone zooms in on a field
+     with smaller text as it's focused, and stays zoomed once it's left. On a line
+     of 20px, which keeps the field 30px tall, as with 14px text. */
   .input {
-    @apply w-full p-1 border border-gray-300 rounded text-sm;
-  }
-
-  .input-sm {
-    @apply w-full p-1 border border-gray-300 rounded text-xs;
+    @apply w-full p-1 border border-gray-300 rounded text-base/5;
   }
 
   .input-xl {
@@ -149,17 +148,17 @@ body {
   }
 
   /* a field with an error (Field.tsx) */
-  [data-invalid] > :is(.input, .input-sm, .input-xl) {
+  [data-invalid] > :is(.input, .input-xl) {
     border-color: var(--color-danger);
   }
 
   /* a field with the cursor in it: its border, and a line right around it, one
      ring, in the accent, or the danger color when it has an error */
-  :is(.input, .input-sm, .input-xl):focus {
+  :is(.input, .input-xl):focus {
     @apply border-accent outline-1 outline-offset-0 outline-accent;
   }
 
-  [data-invalid] > :is(.input, .input-sm, .input-xl):focus {
+  [data-invalid] > :is(.input, .input-xl):focus {
     border-color: var(--color-danger);
     outline-color: var(--color-danger);
   }

@@ -17,7 +17,7 @@ export const AdminBar: FC<{ user?: { id: string; name: string } }> = ({ user }) 
           href={routing.me}
           className="interactive ml-auto flex items-center gap-0.5 text-sm font-normal"
         >
-          <User size={16} strokeWidth={2} aria-hidden="true" />
+          <User size={16} strokeWidth={2} fill="currentColor" aria-hidden="true" />
           {user.name}
         </Link>
       ) : null}

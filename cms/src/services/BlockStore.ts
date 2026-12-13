@@ -30,6 +30,9 @@ import {
   type AttributeSpec,
 } from './queryBuilder/predicates.ts'
 
+// how long a file that no block shows is kept from its upload
+export const UNUSED_ASSET_KEPT_SECONDS = 24 * 60 * 60
+
 export class PostNotFoundError extends Error {}
 export class InvalidBlockContentError extends Error {}
 
@@ -148,10 +151,17 @@ export class BlockStore {
     await this.insertBlocks(blocks, { parentTable, parentId })
     // Orphaned-asset GC as one statement: materializing every referenced id
     // in JS made each save O(total assets) and would eventually overflow
-    // SQLite's bound-parameter limit.
+    // SQLite's bound-parameter limit. A file uploaded within the day stays: it's
+    // uploaded before the save of the entity that shows it, and another entity's
+    // save may come in between, like when an agent uploads the pictures for a post.
     await this.db
       .delete(asset)
-      .where(notInArray(asset.id, this.db.select({ id: parentAsset.assetId }).from(parentAsset)))
+      .where(
+        and(
+          notInArray(asset.id, this.db.select({ id: parentAsset.assetId }).from(parentAsset)),
+          lt(asset.createdAt, sql`unixepoch() - ${UNUSED_ASSET_KEPT_SECONDS}`),
+        ),
+      )
   }
 
   private async insertBlocks(

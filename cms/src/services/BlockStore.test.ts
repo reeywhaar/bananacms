@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BlockStore } from './BlockStore.ts'
+import { BlockStore, UNUSED_ASSET_KEPT_SECONDS } from './BlockStore.ts'
 import type { BlockData } from '../lib/blocks/declarations.ts'
 import { createTestDb, type TestDb } from '../test/db.ts'
 import {
@@ -355,6 +355,20 @@ describe('BlockStore.query', () => {
         .flat()
         .all()
       expect(blocks.map((b) => b.id).sort()).toEqual([TEXT_BLOCK].sort())
+    })
+
+    it('deletes the files no block shows once they are a day old', async () => {
+      using testDb = await createTestDb()
+      await seedHostPostWithBlocks(testDb)
+      const dayAgo = Math.floor(Date.now() / 1000) - UNUSED_ASSET_KEPT_SECONDS
+      await testDb.db.insert(asset).values([
+        { id: ASSET_A, filename: 'old.png', mime: 'image/png', createdAt: dayAgo - 1 },
+        { id: ASSET_B, filename: 'new.png', mime: 'image/png', createdAt: dayAgo + 60 },
+      ])
+
+      await new BlockStore(testDb.db).saveByParent('post', 'host-post', [])
+      const left = await testDb.db.select({ id: asset.id }).from(asset)
+      expect(left.map((row) => row.id)).toEqual([ASSET_B])
     })
   })
 })

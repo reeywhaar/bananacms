@@ -9,6 +9,7 @@ import { formatSize } from '#cms/utils/formatSize.ts'
 import { AudioPlayer } from './AudioPlayer.tsx'
 import { AudioTagFields } from './AudioTagFields.tsx'
 import { FilenameField } from './FilenameField.tsx'
+import { usePastedFile } from './usePastedFile.ts'
 
 type AssetBlockEditProps = {
   block: BlockData & { content: BlockTypeAsset }
@@ -45,6 +46,8 @@ export const AssetBlockEdit: FC<AssetBlockEditProps> = ({
       },
     })
   }
+
+  usePastedFile(inputRef, handleFile)
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -156,9 +159,13 @@ export const AssetBlockEdit: FC<AssetBlockEditProps> = ({
             )}
           </div>
         ) : (
-          <span className="text-sm text-gray-400">Drop file here or click to select</span>
+          <span className="text-sm text-gray-400">
+            Drop or paste a file here, or click to select
+          </span>
         )}
-        {displayName && <span className="text-xs text-gray-400">Drop or click to replace</span>}
+        {displayName && (
+          <span className="text-xs text-gray-400">Drop, paste or click to replace</span>
+        )}
         <input
           ref={inputRef}
           type="file"

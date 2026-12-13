@@ -11,6 +11,7 @@ import type { Translations } from '#cms/services/LocalizationStore.ts'
 import { LocalizableField } from '#cms/screens/Manage/LocalizableField.tsx'
 import { SegmentedControl } from '#cms/components/SegmentedControl/SegmentedControl.tsx'
 import { FilenameField } from './FilenameField.tsx'
+import { usePastedFile } from './usePastedFile.ts'
 import { getAssetUrl } from '#cms/lib/getAssetUrl.ts'
 import { formatSize } from '#cms/utils/formatSize.ts'
 import { updateAssetContent } from './actions.ts'
@@ -118,6 +119,8 @@ export const ImageBlockEdit: FC<ImageBlockEditProps> = ({
       pendingMaxSize: maxSize ?? undefined,
     })
   }
+
+  usePastedFile(inputRef, handleFile, (file) => file.type.startsWith('image/'))
 
   const persistContent = (next: {
     resolution: AssetResolution
@@ -237,7 +240,9 @@ export const ImageBlockEdit: FC<ImageBlockEditProps> = ({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={previewSrc} alt={block.content.alt} className="max-h-48 object-contain" />
           ) : (
-            <span className="text-sm text-gray-400">Drop image here or click to select</span>
+            <span className="text-sm text-gray-400">
+              Drop or paste an image here, or click to select
+            </span>
           )}
           {previewSrc && (
             <div className="w-full text-xs text-gray-500 flex flex-col items-center gap-0.5">
@@ -256,7 +261,9 @@ export const ImageBlockEdit: FC<ImageBlockEditProps> = ({
               {fileSize != null && <span>{formatSize(fileSize)}</span>}
             </div>
           )}
-          {previewSrc && <span className="text-xs text-gray-400">Drop or click to replace</span>}
+          {previewSrc && (
+            <span className="text-xs text-gray-400">Drop, paste or click to replace</span>
+          )}
           <input
             ref={inputRef}
             type="file"

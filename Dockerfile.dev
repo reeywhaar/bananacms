@@ -24,6 +24,12 @@ RUN mkdir -p /workspace/node_modules && chown -R vscode:vscode /workspace
 USER vscode
 WORKDIR /workspace
 
+# localhost as 127.0.0.1 before ::1. The container has no IPv6 network, so a lookup
+# that a client makes drops ::1, while one that a server listens with doesn't: a
+# server on localhost would listen on ::1, where `fetch('http://localhost:…')`,
+# as the end-to-end tests make, can't reach it.
+ENV NODE_OPTIONS=--dns-result-order=ipv4first
+
 EXPOSE 5173
 
 # The packages, as the lockfile has them, which it's left as it is, then the demo's

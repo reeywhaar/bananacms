@@ -63,7 +63,13 @@ export function siteCli(siteDir: string) {
       const timeout = setTimeout(() => fail('printed no URL within 30s'), 30_000)
       const collect = (chunk: Buffer) => {
         output += chunk
-        const url = /http:\/\/localhost:\d+/.exec(output)?.[0]
+        // On the line `dev` (Vite's "Local:") or `start` prints it on, and not any
+        // other address, like BACKUP_URL's in the log. localhost, or 127.0.0.1 where
+        // Vite prints the address localhost is looked up as, like in Dockerfile.dev's
+        // container.
+        const url = /➜\s+(?:Local:|Listening on)\s+(http:\/\/(?:localhost|127\.0\.0\.1):\d+)/.exec(
+          output,
+        )?.[1]
         if (!url) return
         clearTimeout(timeout)
         resolve({ url, stop: () => child.kill(), output: () => output, exited })

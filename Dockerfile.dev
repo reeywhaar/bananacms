@@ -1,0 +1,31 @@
+# The devcontainer's environment (.devcontainer/devcontainer.json) as an image of its
+# own, which scripts/run_dev.sh builds and runs: the devcontainers' Debian trixie
+# base, with its tools and its vscode user, and Node, which the devcontainer gets
+# from a feature. The repo isn't copied in: run_dev.sh mounts it at /workspace.
+
+ARG NODE_VERSION=26
+
+FROM node:${NODE_VERSION}-trixie-slim AS node
+
+FROM mcr.microsoft.com/devcontainers/base:trixie
+
+# Node and npm from the official image, and the latest npm, as postcreate.sh installs
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+  && npm install -g npm@latest
+
+# Where run_dev.sh mounts the container's own node_modules, the vscode user's: a
+# new volume takes its mountpoint's owner, as postcreate.sh's chmod makes the
+# devcontainer's writable.
+RUN mkdir -p /workspace/node_modules && chown -R vscode:vscode /workspace
+
+USER vscode
+WORKDIR /workspace
+
+EXPOSE 5173
+
+# The packages, as the lockfile has them, which it's left as it is, then the demo's
+# dev server, on every address, so that it answers from outside the container
+CMD ["bash", "-c", "npm install --no-save && exec npm run dev -w demo -- --host"]

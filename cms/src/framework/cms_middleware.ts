@@ -68,11 +68,14 @@ export function since(startedAt: number): number {
   return Math.round((performance.now() - startedAt) * 10) / 10
 }
 
+// The client's ip is the last entry of X-Forwarded-For, the one the proxy in front adds
+// itself. A client's own X-Real-IP, or entries before the last, reach the site as it
+// sent them, so they'd let anyone pick the address the log shows.
 function clientDetails(request: Request): Record<string, string> {
   const headers = request.headers
   const details = {
     host: headers.get('host'),
-    ip: headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('x-real-ip'),
+    ip: headers.get('x-forwarded-for')?.split(',').at(-1)?.trim(),
     ua: headers.get('user-agent'),
     referer: headers.get('referer'),
   }

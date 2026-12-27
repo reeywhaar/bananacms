@@ -146,16 +146,51 @@ describe('client components', () => {
   })
 })
 
-describe('requests without a session', () => {
-  // the post page, and the action id in its form with the button `button`
-  const formOf = async (button: string) => {
-    const html = await (await request('/posts/1')).text()
-    const form = [...html.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/g)]
-      .map((match) => match[1])
-      .find((inner) => inner.includes(`>${button}<`))
-    return { html, actionId: /name="\$ACTION_ID_([^"]+)"/.exec(form ?? '')?.[1] }
+// the post page, and the action id in its form with the button `button`
+const formOf = async (button: string) => {
+  const html = await (await request('/posts/1')).text()
+  const form = [...html.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/g)]
+    .map((match) => match[1])
+    .find((inner) => inner.includes(`>${button}<`))
+  return { html, actionId: /name="\$ACTION_ID_([^"]+)"/.exec(form ?? '')?.[1] }
+}
+
+describe('server actions', () => {
+  // the action of the form with the button `button`, called as the page's JavaScript calls it
+  const call = async (button: string) => {
+    const { actionId } = await formOf(button)
+    expect(actionId).toBeDefined()
+    return rsc('/posts/1', { method: 'POST', headers: { 'x-rsc-action': actionId! }, body: '[]' })
   }
 
+  it("answer the page's JavaScript with what they return, and not the page", async () => {
+    const response = await call('Ping')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/x-component')
+    const answer = await response.text()
+    expect(answer).toContain('pong from the action')
+    expect(answer).not.toContain('Touch')
+  })
+
+  it('answer a form posted without JavaScript with the page, rendered after them', async () => {
+    const { html } = await formOf('Ping')
+    const response = await submitForm(`${server.url}/posts/1`, html, 'Ping', {})
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('>Touch<')
+  })
+
+  it('send the browser on from a redirect(), with JavaScript or without', async () => {
+    const answer = await (await call('Away')).text()
+    expect(answer).toContain('/posts/2')
+    expect(answer).not.toContain('Touch')
+    const { html } = await formOf('Away')
+    const posted = await submitForm(`${server.url}/posts/1`, html, 'Away', {})
+    expect(posted.status).toBe(303)
+    expect(posted.headers.get('location')).toBe('/posts/2')
+  })
+})
+
+describe('requests without a session', () => {
   it('run a public action, and are turned away from the others before they run', async () => {
     const { html } = await formOf('Boom')
     expect((await submitForm(`${server.url}/posts/1`, html, 'Touch', {})).status).toBe(200)

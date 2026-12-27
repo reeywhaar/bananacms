@@ -221,9 +221,9 @@ An entry has a `url`, and can have `lastModified`, `changeFrequency`, `priority`
 - Plain `<a href>` links within the site navigate client-side: the browser fetches the new page's RSC payload and React swaps the page in. Calling `history.pushState()` or `replaceState()` navigates the same way.
 - The browser handles new-tab clicks (modifier keys, middle click), links with a `download` attribute or a `target` other than `_self`, and links to other origins on its own.
 - Links between the site and `/manage` do a full page load, because they're separate apps with separate styles. So do links to uploaded files, under `/d/`, which aren't pages.
-- A page with a new path starts at its top, or at the element its URL's hash names, and back and forward bring a page back scrolled as it was left. A refresh, or a server action's re-render, leaves the scroll as it is.
+- A page with a new path starts at its top, or at the element its URL's hash names, and back and forward bring a page back scrolled as it was left. A refresh leaves the scroll as it is.
 - `<Link href>` from `@reeywhaar/bananacms/client` is such a link, and works in server components too.
-- In client components, `useRouter()` from `@reeywhaar/bananacms/client` navigates: `push(href)`, `replace(href)`, `refresh()`, which renders the current URL again with fresh data, and `back()`. `push(href, { shallow: true })` and `replace(href, { shallow: true })` change the URL to another of the page on screen, like a section's of a long page, without fetching it or scrolling: `usePathname()` and `useSearchParams()` follow, and a later refresh renders the new URL where the page is scrolled. `usePathname()` and `useSearchParams()` return the current URL's parts, and `useNavigationPending()` is true while a navigation or a server action's re-render is in flight.
+- In client components, `useRouter()` from `@reeywhaar/bananacms/client` navigates: `push(href)`, `replace(href)`, `refresh()`, which renders the current URL again with fresh data, and `back()`. `push(href, { shallow: true })` and `replace(href, { shallow: true })` change the URL to another of the page on screen, like a section's of a long page, without fetching it or scrolling: `usePathname()` and `useSearchParams()` follow, and a later refresh renders the new URL where the page is scrolled. `usePathname()` and `useSearchParams()` return the current URL's parts, and `useNavigationPending()` is true while a navigation or a refresh is in flight. A server action leaves it false, since its answer is only what it returns: `useFormStatus()` and `useActionState()` say whether one is pending.
 - With JavaScript off, site pages redirect to `?__nojs`, which sends each page complete in one response.
 
 ## Redirects
@@ -232,7 +232,7 @@ An entry has a `url`, and can have `lastModified`, `changeFrequency`, `priority`
 
 - **middleware**, as a response in place of the page;
 - **a page's own body**: before the response headers go out, the response is the redirect; after, on client-side navigation or from inside a Suspense boundary, the page renders a client-side redirect in its place;
-- **a server action**: the browser goes to `url` instead of re-rendering the page;
+- **a server action**: the browser goes to `url`, unless another navigation has begun since the action was called;
 - **`generateMetadata()`**, before the page renders, so the response is the redirect on every request.
 
 The redirect for a form posted without JavaScript is a 303, which the browser follows with a GET.

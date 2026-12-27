@@ -52,7 +52,8 @@ request
   ├─ the /manage gate, for a visitor without one ───────▶ the login page
   │  the site's middleware, src/middleware.ts
   ├─ route.ts, sitemap.ts ──────────────────────────────▶ their Response
-  └─ a page, /manage's included, or an action and the page it renders again
+  ├─ an action the page's JavaScript calls ─────────────▶ what it returns
+  └─ a page, /manage's included, or a form posted without JavaScript and the page after it
        ──▶ React Server Components ──▶ HTML, or the RSC payload of a client-side navigation
 ```
 
@@ -392,7 +393,7 @@ npm run start          # bananacms start: serves dist/ on $PORT, or 3000
 A site of recipes and early films, in English, French and Spanish, whose content all comes from the CMS: `npm run demo:seed` writes it from `demo/seed/`, which [its README](demo/seed/README.md) describes. `/manage` is the admin, where the user demo, password demo, edits it.
 
 - Each page's URL starts with its language: `/en`, `/fr`, `/es`. `/` goes to the one the browser asks for first, which `src/middleware.ts` puts in `ctx`.
-- The home page's hero, poll and ripeness guide are the blocks of the CMS's "Main page". A vote is a public server action that updates the poll's counts, kept as JSON in one of its blocks, and the slider is a client component.
+- The home page's hero, poll and ripeness guide are the blocks of the CMS's "Main page". A vote is a public server action that updates the poll's counts, kept as JSON in one of its blocks, and answers with them for the poll to show, and the slider is a client component.
 - `/recipes` and `/movies` list a category's posts, and each post's page shows its blocks: text as markdown, HTML or plain, images in variants for each pixel density, galleries, a recipe card as a PDF, and links. Drafts show only to a signed-in user.
 - The tags have pages, `/search` searches the posts' texts in the page's language, and `/credits` names the author of each photo and film still.
 

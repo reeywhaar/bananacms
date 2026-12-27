@@ -62,10 +62,16 @@ export type RscPayload = {
   // the URL isn't a page but a route.ts's or a sitemap.ts's, which the browser
   // loads as a document instead
   document?: boolean
-  // server action return value of non-progressive enhancement case
-  returnValue?: { ok: boolean; data: unknown }
   // server action form state (e.g. useActionState) of progressive enhancement case
   formState?: ReactFormState
+}
+
+// What a server action called from the page's JavaScript answers with: what it
+// returned or threw, or where a redirect() from it goes (redirect_response.ts). The
+// page isn't rendered again: a client that wants it calls router.refresh().
+export type ActionPayload = {
+  returnValue?: { ok: boolean; data: unknown }
+  redirect?: string
 }
 
 // The plugin assumes by default that the `rsc` entry has a default export of a request handler.
@@ -147,64 +153,36 @@ async function handler(
 ): Promise<Response> {
   const request = renderRequest.request
 
-  // handle server function request
-  let returnValue: RscPayload['returnValue'] | undefined
+  if (renderRequest.isAction === true && renderRequest.actionId) {
+    return answerAction(ctx, request, renderRequest.actionId)
+  }
+
   let formState: ReactFormState | undefined
-  let temporaryReferences: unknown | undefined
-  let actionStatus: number | undefined
   if (renderRequest.isAction === true) {
-    if (renderRequest.actionId) {
-      // action is called via `ReactClient.setServerCallback`, naming itself in a
-      // header, so a call that isn't allowed is turned away before its body is read
-      const actionId = renderRequest.actionId
-      if (!(await actionAllowed(ctx, actionId))) return unauthorized()
-      const contentType = request.headers.get('content-type')
-      const body = contentType?.startsWith('multipart/form-data')
-        ? await request.formData()
-        : await request.text()
-      temporaryReferences = createTemporaryReferenceSet()
-      const args = await decodeReply(body, { temporaryReferences })
-      const action = await loadServerAction(actionId)
-      try {
-        const data = await runAction(ctx, actionId, (actionCtx) =>
-          invokeAction(action, args as unknown[], actionCtx),
-        )
-        returnValue = { ok: true, data }
-      } catch (e) {
-        // a redirect() tells the browser where to go instead of re-rendering this page
-        const target = redirectTarget(e)
-        if (target) return redirectResponse(ctx, target, true)
-        returnValue = { ok: false, data: e }
-        actionStatus = 500
-      }
-    } else {
-      // a server function called via `<form action={...}>` before hydration
-      // (e.g. with JavaScript off), aka progressive enhancement. The form's fields
-      // name the action, and one that isn't allowed goes before React decodes them.
-      const formData = await request.formData()
-      if (!(await actionAllowed(ctx, formActionId(formData)))) return unauthorized()
-      const decodedAction = await decodeAction(formData)
-      try {
-        const result = await runAction(ctx, formActionId(formData), (actionCtx) =>
-          invokeAction(decodedAction, [], actionCtx),
-        )
-        formState = await decodeFormState(result, formData)
-      } catch (e) {
-        // a redirect() after a form post is a 303, which the browser follows with a GET
-        const target = redirectTarget(e)
-        if (target) return redirectResponse(ctx, target, false)
-        // surface a failed form action as a classic 500 response
-        return new Response('Internal Server Error: server action failed', {
-          status: 500,
-        })
-      }
+    // a server function called via `<form action={...}>` before hydration
+    // (e.g. with JavaScript off), aka progressive enhancement. The form's fields
+    // name the action, and one that isn't allowed goes before React decodes them.
+    // The response is the page, rendered after it.
+    const formData = await request.formData()
+    if (!(await actionAllowed(ctx, formActionId(formData)))) return unauthorized()
+    const decodedAction = await decodeAction(formData)
+    try {
+      const result = await runAction(ctx, formActionId(formData), (actionCtx) =>
+        invokeAction(decodedAction, [], actionCtx),
+      )
+      formState = await decodeFormState(result, formData)
+    } catch (e) {
+      // a redirect() after a form post is a 303, which the browser follows with a GET
+      const target = redirectTarget(e)
+      if (target) return redirectResponse(ctx, target, false)
+      // surface a failed form action as a classic 500 response
+      return new Response('Internal Server Error: server action failed', {
+        status: 500,
+      })
     }
   }
 
-  // serialization from React VDOM tree to RSC stream.
-  // we render RSC stream after handling server function request
-  // so that new render reflects updated state from server function call
-  // to achieve single round trip to mutate and fetch from server.
+  // serialization from React VDOM tree to RSC stream
   const { root, status, rootLayout } = await renderApp(ctx, match)
   const rscPayload: RscPayload = {
     root,
@@ -212,17 +190,15 @@ async function handler(
     search: getUrl(ctx).search,
     rootLayout,
     formState,
-    returnValue,
   }
   const rscStream = renderToReadableStream<RscPayload>(rscPayload, {
-    temporaryReferences,
     onError: (error: unknown) => logRenderError(ctx, 'rsc', error),
   })
 
   // Respond with the bare RSC stream, as decided by `RenderRequest`
   if (renderRequest.isRsc) {
     return new Response(rscStream, {
-      status: actionStatus ?? status,
+      status,
       headers: {
         'content-type': 'text/x-component;charset=utf-8',
       },
@@ -291,6 +267,43 @@ function unauthorized(): Response {
   return new Response('Unauthorized', {
     status: 401,
     headers: { 'content-type': 'text/plain', connection: 'close' },
+  })
+}
+
+// A server action called from the page's JavaScript (React's setServerCallback),
+// which names itself in a header, so a call that isn't allowed is turned away
+// before its body is read. It answers with what the action returned or threw, a
+// 500 for the latter, and the page in the browser stays as it is; or, for a
+// redirect() from it, with where to go.
+async function answerAction(ctx: Context, request: Request, actionId: string): Promise<Response> {
+  if (!(await actionAllowed(ctx, actionId))) return unauthorized()
+  const contentType = request.headers.get('content-type')
+  const body = contentType?.startsWith('multipart/form-data')
+    ? await request.formData()
+    : await request.text()
+  const temporaryReferences = createTemporaryReferenceSet()
+  const args = await decodeReply(body, { temporaryReferences })
+  const action = await loadServerAction(actionId)
+  let payload: ActionPayload
+  let status = 200
+  try {
+    const data = await runAction(ctx, actionId, (actionCtx) =>
+      invokeAction(action, args as unknown[], actionCtx),
+    )
+    payload = { returnValue: { ok: true, data } }
+  } catch (e) {
+    const target = redirectTarget(e)
+    if (target) return redirectResponse(ctx, target, true)
+    payload = { returnValue: { ok: false, data: e } }
+    status = 500
+  }
+  const stream = renderToReadableStream<ActionPayload>(payload, {
+    temporaryReferences,
+    onError: (error: unknown) => logRenderError(ctx, 'rsc', error),
+  })
+  return new Response(stream, {
+    status,
+    headers: { 'content-type': 'text/x-component;charset=utf-8' },
   })
 }
 

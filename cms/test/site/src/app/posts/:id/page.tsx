@@ -1,7 +1,11 @@
 import { notFound, redirect, type Metadata, type PageProps } from '@reeywhaar/bananacms'
-import { boom, touch } from '../../../actions.ts'
+import { away, boom, ping, touch } from '../../../actions.ts'
 
 type Props = PageProps<{ id: string }>
+
+// A form's action returns nothing, as React types it: ping's word is for the tests
+// that call it as the page's JavaScript does, and the form is where they find its id.
+const pingForm = ping as unknown as () => Promise<void>
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
@@ -22,6 +26,12 @@ export default async function PostPage({ params }: Props) {
       </form>
       <form action={boom}>
         <button>Boom</button>
+      </form>
+      <form action={pingForm}>
+        <button>Ping</button>
+      </form>
+      <form action={away}>
+        <button>Away</button>
       </form>
     </>
   )

@@ -8,7 +8,7 @@ import {
 import React from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { rscStream } from 'rsc-html-stream/client'
-import type { RscPayload } from './entry.rsc.tsx'
+import type { ActionPayload, RscPayload } from './entry.rsc.tsx'
 import {
   DefaultGlobalError,
   ErrorBoundary,
@@ -63,8 +63,8 @@ async function main() {
 
     // A page with a new path starts at its top, or at the element its URL's hash
     // names, and one that back or forward brings back where it was left. The
-    // same page, refreshed or rendered again by an action, stays as it's
-    // scrolled, and so does one a shallow navigation gives another URL.
+    // same page, refreshed, stays as it's scrolled, and so does one a shallow
+    // navigation gives another URL.
     React.useLayoutEffect(() => {
       const restore = restoreScroll
       restoreScroll = undefined
@@ -119,7 +119,7 @@ async function main() {
     )
   }
 
-  // the latest request updates the page, so the newest navigation
+  // the latest request for a page updates the page, so the newest navigation
   // wins over a slow earlier response
   let latestRequestId = 0
   // the root layout of the page on screen
@@ -155,23 +155,25 @@ async function main() {
     })
   }
 
-  // register a handler which will be internally called by React
-  // on server function request after hydration.
+  // Register a handler which will be internally called by React on server function
+  // request after hydration. The answer is what the action returned or threw, and
+  // the page stays as it is: a client that wants it again calls router.refresh().
+  // An action isn't a request for a page, so it leaves latestRequestId alone, and a
+  // page loading as it runs still shows; its redirect() navigates only when no
+  // other navigation has begun since it was called.
   setServerCallback(async (id, args) => {
-    const requestId = ++latestRequestId
+    const pageRequestAtCall = latestRequestId
     const temporaryReferences = createTemporaryReferenceSet()
     const renderRequest = createRscRenderRequest(window.location.href, {
       id,
       body: await encodeReply(args, { temporaryReferences }),
     })
-    const payload = await createFromFetch<RscPayload>(fetch(renderRequest), {
+    const payload = await createFromFetch<ActionPayload>(fetch(renderRequest), {
       temporaryReferences,
     })
-    if (requestId === latestRequestId) {
-      // the action called redirect(): its page comes from the target's own request
-      if (payload.redirect) navigate(payload.redirect, 'push')
-      else setPayload(payload)
-    }
+    // the action called redirect(): its page comes from the target's own request
+    if (payload.redirect && pageRequestAtCall === latestRequestId)
+      navigate(payload.redirect, 'push')
     const { ok, data } = payload.returnValue ?? { ok: true, data: undefined }
     if (!ok) throw data
     return data

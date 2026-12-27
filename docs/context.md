@@ -101,6 +101,7 @@ export const vote = defineAction(
 )
 ```
 
+- An action called from the page's JavaScript answers with what it returns, or throws, and the page stays as it is, as an RPC call would leave it. A client component that shows what the action changed takes it from the return value, as the demo's poll does with `useActionState()`, or calls `router.refresh()` from `useRouter()` for the whole page again, as the admin's editors do after saving. A form posted without JavaScript is a request for the page, and gets it, rendered after the action.
 - The CMS runs every action with its `ctx` as an extra last argument, after the browser's, and `defineAction` moves it to the front. A form posted without JavaScript reaches the action through React already bound to its arguments, and the `ctx` lands after those all the same. What the browser sends is plain data, so it can't pass a `Context` itself.
 - A visitor without a session can run only a public action, like the login, the password form of an invitation, or the demo's vote. Any other call gets a 401 before its arguments are decoded: a call from the page's JavaScript names its action in a header, and goes before its body is read, and a form posted without JavaScript goes once its fields have named the action. A server function written without `defineAction`, or inline in a component, isn't public.
 - A server action can be called from any page, so one that needs a particular user checks `getAuth(ctx)` itself.
@@ -114,7 +115,7 @@ It runs in this order:
 
 1. The CMS's middleware: the request log, the databases (`getDb()`), asset delivery at `/d/…`, then the session (`getAuth()`), and the `/manage` login gate.
 2. The site's middleware: the default export of `src/middleware.ts`, if it has one.
-3. The page, or the server action followed by the page it re-renders.
+3. The page, or the server action: what it returns, for the page's JavaScript, or the page after it, for a form posted without JavaScript.
 
 ```ts
 // src/middleware.ts
